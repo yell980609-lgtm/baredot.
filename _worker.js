@@ -4,6 +4,7 @@ import {withUsdStorefront,withUsdOrderAmounts,withUsdAdminAmounts} from './usd-s
 import {collectionThumbnailsApi,collectionThumbnailsAdminPage,readCollectionThumbnails} from './collection-thumbnails.js';
 import {collectionBannerApi,collectionBannersAdminPage,readCollectionBanner} from './collection-banners.js';
 import {FEATURED_COLLECTIONS,featuredCollectionPage} from './featured-collections.js';
+import {BAREDCLUB_SLUGS,baredClubPage} from './baredclub-landing.js';
 import {withHomeCategoryShortcuts} from './home-category-shortcuts.js';
 import {signaturePanelsApi,signaturePanelsAdminPage,applySignaturePanels,signaturePanelsStyle} from './home-signature-settings.js';
 import {homeBannerApi,homeBannerAdminPage,applyHomeBanner} from './home-banner.js';
@@ -1759,6 +1760,12 @@ const bareBannerAdminOrdersBase=adminOrdersPage;
 adminOrdersPage=function(env={}){return withUsdAdminAmounts(withBannerAdminLink(bareBannerAdminOrdersBase(env)))};
 const barePublishedWorker={async fetch(request,env,ctx){
  const path=new URL(request.url).pathname;
+ if(path==='/baredclub'||path==='/baredclub/'){
+   let products=[],couponReady=false,catalogError=false;
+   try{const response=await publicProductsApi(env),data=await response.json();if(!response.ok||data.message||!Array.isArray(data.products))throw Error('catalog unavailable');products=data.products;}catch{catalogError=true}
+   if(!catalogError&&Date.now()>=Date.parse('2027-01-01T00:00:00+09:00')&&Date.now()<Date.parse('2027-02-01T00:00:00+09:00')){try{const response=await publicProductApi(env,new URL('/api/products/slug/__coupon__-BAREDCLUB',request.url)),data=await response.json();const eligible=products.filter(p=>BAREDCLUB_SLUGS.includes(p.slug));couponReady=response.ok&&eligible.length===BAREDCLUB_SLUGS.length&&eligible.every(p=>(data.matches||[]).some(rule=>rule.name===p.name&&rule.type==='percent'&&Number(rule.value)===35));}catch{}}
+   return baredClubPage({products,couponReady,catalogError});
+ }
  const usdDeps={base:supabaseUrl,headers:siteMediaHeaders,ensureBucket:ensureSiteMediaBucket,requireAdmin,products:async()=>{const r=await publicProductsApi(env),d=await r.json();if(d.message)throw Error(d.message);return d},saveOrder:saveOrderToSupabase};
  const usdPage=html=>new Response(html,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}});
  if(path==='/admin/usd-prices')return usdPage(usdAdminPage(supabaseUrl(env),supabasePublicKey(env)));
