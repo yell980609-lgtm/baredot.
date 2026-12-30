@@ -1758,7 +1758,8 @@ const bareBannerAdminProductsBase=adminProductsPage;
 adminProductsPage=function(env={}){return withUsdAdminAmounts(withBannerAdminLink(bareBannerAdminProductsBase(env)))};
 const bareBannerAdminOrdersBase=adminOrdersPage;
 adminOrdersPage=function(env={}){return withUsdAdminAmounts(withBannerAdminLink(bareBannerAdminOrdersBase(env)))};
-const barePublishedWorker={async fetch(request,env,ctx){
+import {editor,collectionsApi,readCollections,homeLinks} from './custom-collections.js';
+const barePublishedWorker={async fetch(request,env,ctx,skipCustom=false){
  const path=new URL(request.url).pathname;
  if(path==='/baredclub'||path==='/baredclub/'){
    let products=[],couponReady=false,catalogError=false;
@@ -1775,6 +1776,19 @@ const barePublishedWorker={async fetch(request,env,ctx){
  if(path==='/order/usd-checkout'||path==='/cart/usd')return usdPage(usdCheckoutPage(supabaseUrl(env),supabasePublicKey(env),path==='/cart/usd'));
  if(path==='/order/usd-success'||path==='/order/usd-fail')return usdPage(usdResultPage(path.endsWith('success')));
  const deps={base:supabaseUrl,headers:siteMediaHeaders,ensureBucket:ensureSiteMediaBucket,requireAdmin,fetch};
+ if(path==='/admin/collections')return editor(supabaseUrl(env),supabasePublicKey(env));
+ if(path==='/api/admin/collections')return collectionsApi(request,env,deps);
+ const customMatch=path.match(/^\/collections\/([a-z0-9-]+)\/?$/);
+ if(customMatch&&!FEATURED_COLLECTIONS['/collections/'+customMatch[1]]){
+  let item;
+  try{item=(await readCollections(env,deps)).items.find(x=>x.slug===customMatch[1])}
+  catch{return new Response('컬렉션을 불러오지 못했습니다.',{status:503})}
+  if(!item)return new Response('Collection not found',{status:404,headers:{'Cache-Control':'no-store'}});
+  return featuredCollectionPage(request,{...item,key:item.slug,description:item.intro||item.title},{
+   renderHome:r=>barePublishedWorker.fetch(r,env,ctx,true),loadBanner:async()=>item,
+   loadProducts:async()=>{const r=await publicProductsApi(env);if(!r.ok)throw Error();return r.json()}
+  });
+ }
  if(path==='/admin/collection-thumbnails')return new Response(collectionThumbnailsAdminPage(supabaseUrl(env),supabasePublicKey(env)),{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}});
  const thumbnailMatch=path.match(/^\/api\/admin\/site\/collection-thumbnails\/(signature|wine)$/);
  if(thumbnailMatch)return collectionThumbnailsApi(request,env,thumbnailMatch[1],{...deps,loadProducts:async()=>{const r=await publicProductsApi(env);return r.json()}});
@@ -1792,8 +1806,9 @@ const barePublishedWorker={async fetch(request,env,ctx){
  const html=withUsdOrderAmounts(withUsdStorefront(await response.text()));
  if(!html.includes('<!--BARE-HOME-BANNER-->'))return new Response(html,response);
  const headers=new Headers(response.headers);headers.delete('Content-Length');headers.delete('ETag');headers.delete('Last-Modified');headers.set('Cache-Control','no-store');
- const [bannerHtml,signatureHtml]=await Promise.all([applyHomeBanner(html,env,deps),applySignaturePanels('<!--BARE-SIGNATURE-PANELS-->',env,deps)]);
- return new Response(bannerHtml.replace('<!--BARE-SIGNATURE-PANELS-->',()=>signatureHtml),{status:response.status,headers});
+ const [links,bannerHtml,signatureHtml]=await Promise.all([
+  !skipCustom && (path==='/'||path==='/index.html') ? readCollections(env,deps).then(x=>homeLinks(x.items)).catch(()=>'') : '', applyHomeBanner(html,env,deps),applySignaturePanels('<!--BARE-SIGNATURE-PANELS-->',env,deps)]);
+ return new Response(bannerHtml.replace('<!--BARE-SIGNATURE-PANELS--></section>',()=>signatureHtml+'</section>'+links).replace('<!--BARE-SIGNATURE-PANELS-->',()=>signatureHtml),{status:response.status,headers});
 }};
 
 const bareCategoryShortcutsBase=patchHtml;
