@@ -1,2 +1,39 @@
-const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');const assert=require('node:assert/strict');
-(async()=>{const{withProductIndependentScroll}=await import('../product-independent-scroll.js');const html=withProductIndependentScroll('<html><head><meta charset="utf-8"><style>:root{--promo-height:28px;--topbar-height:38px}*{box-sizing:border-box}body{margin:0}.product-detail{padding:90px 20px 0}.product-top{display:grid;grid-template-columns:1fr 1fr;gap:30px}.purchase-panel{position:sticky;top:70px}.content{height:3500px;background:linear-gradient(white,#ccc)}.reviews{height:1000px}@media(max-width:860px){.product-top{grid-template-columns:1fr}.purchase-panel{position:static}}</style></head><body><div class="product-detail"><div class="product-top"><div class="product-left"><div class="content">Images</div></div><aside class="purchase-panel"><div class="content">Options, recommendations and total</div></aside></div><div class="reviews">Reviews</div></div></body></html>');const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});try{for(const width of[1440,390]){const p=await b.newPage({viewport:{width,height:900}});await p.route('**/*',r=>r.fulfill({contentType:'text/html',body:html}));await p.goto('https://bare.test/#product-db-one');const left=p.locator('.product-left'),right=p.locator('.purchase-panel');if(width>860){let r=await right.boundingBox();await p.mouse.move(r.x+r.width/2,r.y+150);await p.mouse.wheel(0,400);await p.waitForTimeout(150);assert(await right.evaluate(el=>el.scrollTop)>0);assert.equal(await left.evaluate(el=>el.scrollTop),0);const rightY=await right.evaluate(el=>el.scrollTop);r=await left.boundingBox();await p.mouse.move(r.x+r.width/2,r.y+150);await p.mouse.wheel(0,400);await p.waitForTimeout(150);assert(await left.evaluate(el=>el.scrollTop)>0);assert.equal(await right.evaluate(el=>el.scrollTop),rightY);await p.evaluate(()=>location.hash='#product-db-two');await p.waitForTimeout(100);assert.equal(await left.evaluate(el=>el.scrollTop),0);assert.equal(await right.evaluate(el=>el.scrollTop),0);console.log('PASS desktop: independent wheel scrolling and reset on product change')}else{assert.equal(await left.evaluate(el=>getComputedStyle(el).maxHeight),'none');assert.equal(await right.evaluate(el=>getComputedStyle(el).overflowY),'visible');await p.mouse.move(150,400);await p.mouse.wheel(0,400);await p.waitForTimeout(150);assert(await p.evaluate(()=>scrollY)>0);console.log('PASS mobile: normal page scrolling retained')}await p.close()}}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs');
+(async()=>{
+ const {default:worker}=await import('../_worker.js');
+ const products=['one','two','three','four'].map(slug=>({slug,name:slug,price:12000,status:'published',stock:6,category:'TOP',images:Array(6).fill('https://bare.test/model.png'),sizes:['S','M'],variants:[{size:'S',options:{size:'S'},stock:2,active:true}]}));
+ global.fetch=async()=>Response.json({message:'not found'},{status:404});
+ const env={SUPABASE_SERVICE_ROLE_KEY:'mock',ASSETS:{fetch:async()=>new Response(fs.readFileSync('index.html'),{headers:{'Content-Type':'text/html'}})}};
+ const html=await(await worker.fetch(new Request('https://bare.test/'),env,{})).text();
+ assert(html.includes('quantity=window.bareDetailQuantity'));
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:768}});
+  page.setDefaultTimeout(4000);
+  await page.route('**/*',route=>{
+   const req=route.request();
+   if(req.isNavigationRequest())return route.fulfill({contentType:'text/html',body:html});
+   if(req.url().includes('/api/products'))return route.fulfill({json:{products}});
+   if(req.resourceType()==='image')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"></svg>'});
+   return route.abort();
+  });
+  await page.goto('https://bare.test/#product-db-one');
+  const panel=page.locator('.purchase-panel'),left=page.locator('.product-left');
+  await page.waitForSelector('.purchase-count');
+  assert.equal(await panel.evaluate(el=>getComputedStyle(el).position),'sticky');
+  assert(Math.abs((await left.boundingBox()).width/(await panel.boundingBox()).width-1.5)<0.01);
+  for(const pane of [panel,left]){
+   const box=await pane.boundingBox(),before=await page.evaluate(()=>scrollY);
+   await page.mouse.move(box.x+100,320);await page.mouse.wheel(0,520);await page.waitForTimeout(300);
+   assert(await page.evaluate(()=>scrollY)>before);assert.equal(await pane.evaluate(el=>el.scrollTop),0);
+  }
+  const action=await page.locator('.member-shop-actions').boundingBox();assert(action.y>80&&action.y+action.height<680);
+  assert.equal(await panel.locator('.bare-related').count(),0);
+  await page.locator('.product-facts summary').first().click();assert(await page.locator('.product-facts details[open]').count());
+  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(200);
+  assert.equal(await panel.evaluate(e=>getComputedStyle(e).position),'static');
+  assert(await panel.evaluate(e=>e.previousElementSibling.classList.contains('detail-main-image')));
+  console.log('PASS desktop single scroll, sticky purchase actions, mobile inline layout');
+ }finally{await browser.close()}
+})();
