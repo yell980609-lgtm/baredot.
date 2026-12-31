@@ -13,9 +13,12 @@ export function featuredCollectionProducts(products,key){
  if(key==='sets'){const product=products.find(p=>['published','soldout'].includes(p.status)&&isSetProduct(p));return product?[product]:[]}
  if(key==='bras-tanks'||key==='activewear'){
   const women=categoryProducts(products,{gender:'women'}),tops=categoryProducts(products,{gender:'women',kind:'top'});
-  const activewearTop=p=>/coverupsleeveless|raglanoffshoulder/.test(normal(p.name)+' '+normal(p.slug));
+  const priority=['slim-fit-longsleeve-t-shirt','athleisure-slim-fit-hoodi-t-shirt-city-black','athleisure-slim-fit-hoodi-t-shirt-cool-gray'];
+  const activewearTop=p=>priority.includes(p.slug)||/coverupsleeveless|raglanoffshoulder/.test(normal(p.name)+' '+normal(p.slug));
   const bras=new Set(tops.filter(p=>!activewearTop(p)&&!isSetProduct(p)).map(p=>p.slug));
-  return women.filter(p=>key==='bras-tanks'?bras.has(p.slug):!bras.has(p.slug)&&!isSetProduct(p)&&!isMovedLegging(p));
+  if(key==='bras-tanks')return women.filter(p=>bras.has(p.slug));
+  const first=priority.map(slug=>women.find(p=>p.slug===slug)).filter(Boolean);
+  return first.concat(women.filter(p=>!priority.includes(p.slug)&&!bras.has(p.slug)&&!isSetProduct(p)&&!isMovedLegging(p)));
  }
 
  const rules=key==='signature'?[
