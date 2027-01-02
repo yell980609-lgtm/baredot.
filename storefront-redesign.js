@@ -1,7 +1,36 @@
 import {withRestoredIntro} from './storefront-intro.js';
 const icon=(name)=>({search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',bag:'<path d="M5 7h14v14H5zM9 7V5a3 3 0 0 1 6 0v2"/>'}[name]);
 const svg=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">'+icon(name)+'</svg>';
-const header='<header class="topbar bare-new-header" aria-label="BAREDOT navigation"><button class="mobile-menu-toggle" type="button" aria-label="모바일 메뉴 열기" aria-expanded="false"><span></span><span></span><span></span></button><nav class="redesign-links" aria-label="상품 메뉴"><a href="/#shop">NEW</a><a href="/women/all">WOMEN</a><a href="/men/all">MEN</a><a href="/women/top">TOPS</a><a href="/women/bottom">BOTTOMS</a></nav><a class="logo" href="/" aria-label="베어닷 홈"><svg viewBox="60 430 960 285" role="img" aria-label="BARE."><image href="/assets/baredot-logo.png" width="1080" height="1080"/></svg></a><nav class="topnav" aria-label="회원·검색·장바구니"><span class="header-currency">₩ KRW</span><button type="button" class="header-search" aria-label="상품 검색">'+svg('search')+'<span>SEARCH</span></button><button class="member-trigger" type="button" aria-label="로그인">LOGIN</button><a class="cart-page-link" href="/cart" aria-label="장바구니">'+svg('bag')+'</a></nav></header>';
+const womenMenu='<details class="women-menu"><summary>WOMEN</summary><div class="women-categories"><a href="/women/all">ALL</a><a href="/women/bras-tanks">BRAS &amp; TOP</a><a href="/women/bottom">BOTTOM</a><a href="/women/activewear">ACTIVEWEAR</a></div></details>';
+const womenAssets=String.raw`<style>
+.women-menu{position:relative}
+.women-menu summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:7px;font:500 11px/1 Arial,sans-serif}
+.women-menu summary::-webkit-details-marker{display:none}
+.women-menu summary:after{content:"";width:5px;height:5px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-1px) rotate(45deg);transition:transform .18s}
+.women-menu[open] summary:after{transform:translateY(1px) rotate(225deg)}
+.women-categories{display:grid;padding:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.redesign-links .women-categories{position:absolute;top:calc(100% + 22px);left:-16px;width:166px;background:rgba(255,255,255,.84);border:1px solid #1112;box-shadow:0 8px 20px #0001}
+.women-menu .women-categories a{display:flex;align-items:center;min-height:40px;padding:0 12px;font:500 12px/1.2 Arial,sans-serif;letter-spacing:.035em;color:inherit;text-decoration:none}
+.women-categories a:is(:hover,:focus-visible){background:#8883}
+@media(max-width:860px){
+ .mobile-menu-panel{overflow-y:auto}
+ .mobile-menu-links .women-menu summary{font:900 18px/1 InterDisplay,Pretendard,sans-serif;justify-content:space-between}
+ .mobile-menu-links .women-categories{margin-top:14px;background:rgba(255,255,255,.09);border:1px solid #fff2;color:rgba(255,255,255,.8)}
+ .mobile-menu-links .women-categories a{min-height:44px;font-size:13px}
+}
+</style><script>
+document.addEventListener('click',e=>{
+ for(const menu of document.querySelectorAll('.women-menu[open]')){
+  if(!menu.contains(e.target)||e.target.closest('a'))menu.open=false;
+ }
+});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return;
+ const menu=document.querySelector('.women-menu[open]');
+ if(menu){e.stopPropagation();menu.open=false;menu.querySelector('summary').focus()}
+},true);
+</script>`;
+const header='<header class="topbar bare-new-header" aria-label="BAREDOT navigation"><button class="mobile-menu-toggle" type="button" aria-label="모바일 메뉴 열기" aria-expanded="false"><span></span><span></span><span></span></button><nav class="redesign-links" aria-label="상품 메뉴"><a href="/#shop">NEW</a>'+womenMenu+'<a href="/men/all">MEN</a><a href="/women/top">TOPS</a><a href="/women/bottom">BOTTOMS</a></nav><a class="logo" href="/" aria-label="베어닷 홈"><svg viewBox="60 430 960 285" role="img" aria-label="BARE."><image href="/assets/baredot-logo.png" width="1080" height="1080"/></svg></a><nav class="topnav" aria-label="회원·검색·장바구니"><span class="header-currency">₩ KRW</span><button type="button" class="header-search" aria-label="상품 검색">'+svg('search')+'<span>SEARCH</span></button><button class="member-trigger" type="button" aria-label="로그인">LOGIN</button><a class="cart-page-link" href="/cart" aria-label="장바구니">'+svg('bag')+'</a></nav></header>';
 const promo='<div class="promo-bar bare-new-promo" role="status"><div class="promo-repeat"><a href="/account#coupon-wallet">MEMBERS 10% OFF · FIRST ORDER 15% OFF</a><span>QUIET DESIGN, LOUD PERFORMANCE</span><a href="/account#coupon-wallet">MEMBERS 10% OFF · FIRST ORDER 15% OFF</a><span>QUIET DESIGN, LOUD PERFORMANCE</span><a href="/account#coupon-wallet">MEMBERS 10% OFF · FIRST ORDER 15% OFF</a></div></div>';
 const styles=String.raw`<style id="bare-storefront-redesign">
 .cursor-dot{display:none!important}
@@ -38,10 +67,10 @@ export function withStorefrontRedesign(html){
  .replace(/<button class="mobile-login-access"[\s\S]*?<\/button>/,'')
  .replace(/<div class="promo-bar"[^>]*>[\s\S]*?<\/div>/,()=>promo)
  .replace(/<header class="topbar"[^>]*>[\s\S]*?<\/header>/,()=>header)
- .replace(/<nav class="mobile-menu-links"[^>]*>[\s\S]*?<\/nav>/,()=>'<nav class="mobile-menu-links"><a href="/#shop">NEW</a><a href="/women/all">WOMEN</a><a href="/men/all">MEN</a><a href="/women/top">TOPS</a><a href="/women/bottom">BOTTOMS</a></nav>')
+ .replace(/<nav class="mobile-menu-links"[^>]*>[\s\S]*?<\/nav>/,()=>'<nav class="mobile-menu-links"><a href="/#shop">NEW</a>'+womenMenu+'<a href="/men/all">MEN</a><a href="/women/top">TOPS</a><a href="/women/bottom">BOTTOMS</a></nav>')
  .replace(/<section class="hero"[^>]*>[\s\S]*?<\/section>/,()=>'<section class="campaign-banner" aria-label="베어닷 메인 배너"><!--BARE-HOME-BANNER--></section>')
  .replace(/<section class="shop-section"[^>]*>[\s\S]*?<\/section>/,markup=>markup+'<section class="signature-panels" id="home-signature" data-custom-signature aria-label="베어닷 컬렉션"><!--BARE-SIGNATURE-PANELS--></section>')
- .replace('</head>',()=>styles+'</head>')
+ .replace('</head>',()=>styles+womenAssets+'</head>')
  .replace('</body>',()=>'<dialog class="bare-search-dialog" id="bare-search-dialog"><header><h2>SEARCH</h2><button type="button" aria-label="검색 닫기">×</button></header><input type="search" placeholder="상품명을 입력하세요" aria-label="상품 검색어"><p class="bare-search-status" role="status"></p><div class="bare-search-results"></div></dialog>'+runtime+'</body>');
  return withRestoredIntro(html);
 }
